@@ -1,0 +1,5 @@
+build/
+mpmc
+*.o
+*.out
+.vscode/
