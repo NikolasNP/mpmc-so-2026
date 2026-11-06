@@ -35,10 +35,11 @@ IPC Unix, em dois paradigmas:
 ## Equipe
 | Integrante | Responsabilidade |
 |---|---|
-| 1 | Processo principal, shell e integração |
-| 2 | (preencher) |
-| 3 | (preencher) |
-| 4 | (preencher) |
+| Nikolas | Processo principal, shell e integração |
+| Maria | Memória compartilhada e semáforos |
+| Gabriel | Troca de mensagens |
+| Marco | Produtores |
+| Ana | Consumidores e testes |
 
 ## Status
 - [ ] Interfaces definidas
