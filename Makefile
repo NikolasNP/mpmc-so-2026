@@ -14,3 +14,5 @@ build:
 
 clean:
 	rm -rf build mpmc
+
+include tests/msg.mk

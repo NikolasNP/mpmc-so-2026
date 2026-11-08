@@ -14,9 +14,9 @@
 #include "../include/shell.h"
 #include "../include/produtor.h"
 #include "../include/consumidor.h"
+#include "../include/msg_mod.h"
 
 //#include "shm_mod.h" 
-//#include "msg_mod.h"
 
 #define MAX_FILHOS 4096
 
@@ -142,7 +142,27 @@ static void lanca_filho(char tipo, int idx, int n_msgs, int ack) {
 
 //shutdown
 
-static void shutdown_sistema(void) {
+/* Executado fora dos handlers. Uma nova tentativa resolve falhas transitórias,
+ * mas o status continua indicando que houve erro durante o encerramento. */
+static int limpar_filas_msg(void) {
+    if (paradigma != PARADIGMA_MSG) return EXIT_SUCCESS;
+    if (msg_destroy() == 0) return EXIT_SUCCESS;
+
+    perror("msg_destroy");
+    if (msg_destroy() < 0) perror("msg_destroy (nova tentativa)");
+    return EXIT_FAILURE;
+}
+
+static int inicializar_filas_msg(void) {
+    if (paradigma != PARADIGMA_MSG) return EXIT_SUCCESS;
+    if (msg_init(P) == 0) return EXIT_SUCCESS;
+
+    perror("msg_init");
+    limpar_filas_msg();
+    return EXIT_FAILURE;
+}
+
+static int shutdown_sistema(void) {
     sigset_t bloq;
     struct timespec agora;
 
@@ -173,12 +193,12 @@ static void shutdown_sistema(void) {
      *       printf("estrutura %d: %ld mensagens consumidas\n", i, xxx_total_consumido(i));
      */
 
-    /* TODO: remover os recursos IPC
-     *   if (paradigma == PARADIGMA_SHM) shm_destroy(P); else msg_destroy(P);
-     */
+    /* TODO integrante 2/integração: remover recursos do paradigma SHM. */
+    int resultado_limpeza = limpar_filas_msg();
 
     clock_gettime(CLOCK_MONOTONIC, &agora);
     printf("mpmc: tempo de operacao %.3f s\n", segundos(inicio_mpmc, agora));
+    return resultado_limpeza;
 }
 
 //main 
@@ -207,10 +227,8 @@ int main(int argc, char **argv) {
     clock_gettime(CLOCK_MONOTONIC, &inicio_mpmc);
     instala_sinais();
 
-    /* TODO: criar os P buffers
-     *   if (paradigma == PARADIGMA_SHM) { if (shm_init(P) < 0) {...} }
-     *   else                            { if (msg_init(P) < 0) {...} }
-     */
+    /* TODO integrante 2/integração: inicializar os buffers do paradigma SHM. */
+    if (inicializar_filas_msg() != EXIT_SUCCESS) return EXIT_FAILURE;
 
     printf("mpmc: %d estrutura(s), paradigma %d (%s)\n", P, paradigma,
            paradigma == PARADIGMA_SHM ? "memoria compartilhada" : "troca de mensagens");
@@ -230,6 +248,5 @@ int main(int argc, char **argv) {
     }
 
     if (encerrar) printf("\n(Ctrl+C) encerrando...\n");
-    shutdown_sistema();
-    return 0;
+    return shutdown_sistema();
 }
