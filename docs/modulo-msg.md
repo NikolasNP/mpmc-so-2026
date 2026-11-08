@@ -57,3 +57,12 @@ Estado GREEN: os 18 cenários passam. `msg_send` faz validação compartilhável
 usa envelope zerado e copia somente os campos definidos. O tipo é 1 e o
 tamanho enviado é `sizeof(mensagem_t)`, sem o `long`. Não repete `EINTR`,
 não gera metadados, não aloca por envio e não implementa confirmação de consumo.
+
+### 4. Recebimento e concorrência — testes primeiro
+
+Esperado: campos e ordem preservados, validação, `ENOMSG`, `EINTR`, bloqueio,
+remoção e estado de limpeza pendente. Payload curto é consumido com `EPROTO`;
+payload grande permanece na fila com `E2BIG`. Em ambos, a saída fica intacta.
+Somente o tipo 1 é recebido. O teste concorrente usa dois emissores, quatro
+receptores e 1024 mensagens, validando unicidade pelo par PID/sequência.
+Estado RED: a vinculação de `msg_receive`, ainda ausente, falha.
