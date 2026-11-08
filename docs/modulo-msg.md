@@ -43,3 +43,12 @@ Estado GREEN: os dez cenários de criação e remoção passam. `msg_destroy`
 reutiliza a limpeza privada, limita a destruição ao PID inicializador e
 permite repetir a remoção. Não instala sinais nem registra `atexit`: o
 principal controla o encerramento fora dos handlers.
+
+### 3. Envio — testes primeiro
+
+Esperado: preservar campos, tamanho e ordem; isolar filas; validar argumentos;
+rejeitar estado inativo ou limpeza pendente; retornar `EAGAIN` em fila cheia,
+`EINTR` em interrupção e erro em fila removida. Verificar bloqueio até haver
+espaço e liberação após remoção. O recebimento de referência usa diretamente
+o IPC do sistema, para não depender da futura função do módulo.
+Estado RED: a vinculação de `msg_send`, ainda ausente, falha.

@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/wait.h>
+#include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -146,6 +147,32 @@ void test_fill_queue(int queue)
     CHECK(__real_msgctl(queue, IPC_SET, &info) == 0);
     msg_ipc_t message = { .mtype = 1, .dado = test_message(1) };
     CHECK(__real_msgsnd(queue, &message, sizeof message.dado, 0) == 0);
+}
+
+static void handle_interrupt(int signal_number)
+{
+    (void)signal_number;
+}
+
+void test_start_interrupts(void)
+{
+    struct sigaction action = {0};
+    action.sa_handler = handle_interrupt;
+    sigemptyset(&action.sa_mask);
+    CHECK(sigaction(SIGALRM, &action, NULL) == 0);
+    /* O sinal repetido é o estímulo do teste; não depende de acertar a
+     * janela entre a notificação por pipe e a entrada na chamada bloqueante. */
+    struct itimerval timer = {
+        .it_interval = { .tv_usec = 20000 },
+        .it_value = { .tv_usec = 20000 }
+    };
+    CHECK(setitimer(ITIMER_REAL, &timer, NULL) == 0);
+}
+
+void test_stop_interrupts(void)
+{
+    struct itimerval timer = {0};
+    CHECK(setitimer(ITIMER_REAL, &timer, NULL) == 0);
 }
 
 mensagem_t test_message(int sequence)

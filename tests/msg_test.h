@@ -35,6 +35,8 @@ void test_set_ready_fd(int fd);
 void test_read_ready(int fd);
 void test_assert_waiting(int fd);
 void test_fill_queue(int queue);
+void test_start_interrupts(void);
+void test_stop_interrupts(void);
 mensagem_t test_message(int sequence);
 void test_equal_message(const mensagem_t *actual, const mensagem_t *expected);
 
