@@ -12,3 +12,11 @@ test-msg: $(MSG_TEST_BINS)
 $(MSG_BUILD)/test_msg_%: tests/test_msg_%.c tests/msg_test.c src/msg_mod.c tests/msg_test.h include/msg_mod.h include/common.h
 	@mkdir -p $(MSG_BUILD)
 	$(CC) $(MSG_CFLAGS) $(MSG_EXTRA_FLAGS) $< tests/msg_test.c src/msg_mod.c $(MSG_WRAP) -o $@
+
+.PHONY: test-msg-integration
+test-msg-integration: $(MSG_BUILD)/mpmc-test
+	MPMC_TEST_BINARY=$(MSG_BUILD)/mpmc-test python3 tests/test_mpmc_msg.py
+
+$(MSG_BUILD)/mpmc-test: src/mpmc.c src/shell.c src/msg_mod.c tests/mpmc_stubs.c tests/mpmc_stubs.h include/msg_mod.h include/common.h include/shell.h
+	@mkdir -p $(MSG_BUILD)
+	$(CC) $(MSG_CFLAGS) $(MSG_EXTRA_FLAGS) -include tests/mpmc_stubs.h src/mpmc.c src/shell.c src/msg_mod.c tests/mpmc_stubs.c -Wl,--wrap=msgget,--wrap=msgctl -o $@

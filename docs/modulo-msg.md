@@ -71,3 +71,17 @@ Estado GREEN: os 30 cenários passam, incluindo a transferência concorrente.
 `msg_receive` recebe primeiro em um envelope local, verifica o tamanho e só
 então atualiza a saída. Reutiliza validação e conversão do modo de bloqueio.
 As filas do kernel coordenam os processos; não há locks adicionais nem polling.
+
+### 5. Integração mínima — testes primeiro
+
+Executar `make test-msg-integration`. O executável de teste usa o principal
+real e substitutos que abortam se produtores/consumidores forem chamados;
+nenhuma implementação fictícia entra no programa de produção.
+
+Esperado: criar duas filas e removê-las em shutdown, EOF e SIGINT; não criar
+filas no paradigma 1; isolar duas instâncias; retornar status 1 em falha de
+criação ou limpeza. A limpeza tenta novamente uma vez após erro e mantém o
+status de falha para não esconder o incidente. Falha do rollback é retomada
+antes da saída. Os testes registram IDs e limpam somente os próprios recursos.
+Estado RED: o principal ainda não chama o módulo, portanto não cria as duas
+filas esperadas nem reporta as falhas injetadas.
