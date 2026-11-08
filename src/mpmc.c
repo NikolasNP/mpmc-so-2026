@@ -16,7 +16,7 @@
 #include "../include/consumidor.h"
 #include "../include/msg_mod.h"
 
-//#include "shm_mod.h" 
+#include "../include/shm_mod.h"
 
 #define MAX_FILHOS 4096
 
@@ -163,6 +163,33 @@ static int inicializar_filas_msg(void) {
 }
 
 static int shutdown_sistema(void) {
+
+    /* Paradigma 1: mesmo padrao do paradigma 2 (inicializar antes dos forks,
+ * remover no shutdown, com uma nova tentativa se a remocao falhar). */
+static int limpar_shm(void) {
+    if (paradigma != PARADIGMA_SHM) return EXIT_SUCCESS;
+    if (shm_destroy() == 0) return EXIT_SUCCESS;
+
+    perror("shm_destroy");
+    if (shm_destroy() < 0) perror("shm_destroy (nova tentativa)");
+    return EXIT_FAILURE;
+}
+
+static int inicializar_shm(void) {
+    if (paradigma != PARADIGMA_SHM) return EXIT_SUCCESS;
+    if (shm_init(P) == 0) return EXIT_SUCCESS;
+
+    perror("shm_init");
+    limpar_shm();
+    return EXIT_FAILURE;
+}
+
+/* Os filhos ja foram recolhidos quando isto roda. */
+static void imprimir_totais_shm(void) {
+    if (paradigma != PARADIGMA_SHM) return;
+    for (int i = 1; i <= P; i++)
+        printf("estrutura %d: %ld mensagens consumidas\n", i, shm_total_consumido(i));
+}
     sigset_t bloq;
     struct timespec agora;
 
@@ -188,13 +215,11 @@ static int shutdown_sistema(void) {
                filhos[i].pid, filhos[i].idx,
                segundos(filhos[i].inicio, filhos[i].fim));
 
-    /* TODO: imprimir o total de mensagens consumidas em cada estrutura 1..P
-     *   for (int i = 1; i <= P; i++)
-     *       printf("estrutura %d: %ld mensagens consumidas\n", i, xxx_total_consumido(i));
-     */
+        /* TODO paradigma 2: o modulo msg nao conta consumidas (ver docs/modulo-msg.md). */
+    imprimir_totais_shm();
 
-    /* TODO integrante 2/integração: remover recursos do paradigma SHM. */
     int resultado_limpeza = limpar_filas_msg();
+    if (limpar_shm() != EXIT_SUCCESS) resultado_limpeza = EXIT_FAILURE;
 
     clock_gettime(CLOCK_MONOTONIC, &agora);
     printf("mpmc: tempo de operacao %.3f s\n", segundos(inicio_mpmc, agora));
@@ -227,8 +252,11 @@ int main(int argc, char **argv) {
     clock_gettime(CLOCK_MONOTONIC, &inicio_mpmc);
     instala_sinais();
 
-    /* TODO integrante 2/integração: inicializar os buffers do paradigma SHM. */
-    if (inicializar_filas_msg() != EXIT_SUCCESS) return EXIT_FAILURE;
+        if (inicializar_shm() != EXIT_SUCCESS) return EXIT_FAILURE;
+    if (inicializar_filas_msg() != EXIT_SUCCESS) {
+        limpar_shm();
+        return EXIT_FAILURE;
+    }
 
     printf("mpmc: %d estrutura(s), paradigma %d (%s)\n", P, paradigma,
            paradigma == PARADIGMA_SHM ? "memoria compartilhada" : "troca de mensagens");
