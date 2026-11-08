@@ -21,6 +21,10 @@ int msg_init(int quantidade_produtores);
  * EINVAL: ponteiro/modo inválido. Preserva erros do IPC, incluindo EAGAIN
  * (fila cheia sem bloqueio), EINTR e erros de fila removida. */
 int msg_send(int produtor, const mensagem_t *mensagem, msg_modo_t modo);
+/* Retira uma mensagem de dados (tipo 1). Mesma validação de msg_send.
+ * Preserva *mensagem em falha. ENOMSG: vazia sem bloqueio; EINTR: interrompida;
+ * EPROTO: mensagem curta consumida; E2BIG: mensagem longa mantida na fila.
+ * Não trunca e não repete operações interrompidas. */
 int msg_receive(int produtor, mensagem_t *mensagem, msg_modo_t modo);
 /* Somente o pai inicializador pode remover: filhos recebem EPERM.
  * Idempotente. Tenta todas as filas; preserva falhas para nova tentativa.

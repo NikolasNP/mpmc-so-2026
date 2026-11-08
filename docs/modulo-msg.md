@@ -66,3 +66,8 @@ payload grande permanece na fila com `E2BIG`. Em ambos, a saída fica intacta.
 Somente o tipo 1 é recebido. O teste concorrente usa dois emissores, quatro
 receptores e 1024 mensagens, validando unicidade pelo par PID/sequência.
 Estado RED: a vinculação de `msg_receive`, ainda ausente, falha.
+
+Estado GREEN: os 30 cenários passam, incluindo a transferência concorrente.
+`msg_receive` recebe primeiro em um envelope local, verifica o tamanho e só
+então atualiza a saída. Reutiliza validação e conversão do modo de bloqueio.
+As filas do kernel coordenam os processos; não há locks adicionais nem polling.

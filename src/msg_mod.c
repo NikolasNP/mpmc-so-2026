@@ -126,3 +126,20 @@ int msg_send(int produtor, const mensagem_t *mensagem, msg_modo_t modo)
     return msgsnd(contexto.filas[produtor - 1], &envelope,
                   sizeof envelope.dado, flags_operacao(modo));
 }
+
+int msg_receive(int produtor, mensagem_t *mensagem, msg_modo_t modo)
+{
+    if (validar_operacao(produtor, mensagem, modo) < 0) return -1;
+
+    msg_ipc_t envelope = {0};
+    ssize_t tamanho = msgrcv(contexto.filas[produtor - 1], &envelope,
+                            sizeof envelope.dado, MSG_TIPO_DADOS,
+                            flags_operacao(modo));
+    if (tamanho < 0) return -1;
+    /* Uma mensagem curta já saiu da fila, mas não constitui um dado válido.
+     * Mensagem longa permanece na fila: MSG_NOERROR não é utilizado. */
+    if ((size_t)tamanho != sizeof envelope.dado) return falhar(EPROTO);
+
+    *mensagem = envelope.dado;
+    return 0;
+}
