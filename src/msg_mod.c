@@ -81,3 +81,10 @@ int msg_init(int quantidade_produtores)
     contexto.estado = MSG_ATIVO;
     return 0;
 }
+
+int msg_destroy(void)
+{
+    if (contexto.estado == MSG_INATIVO) return 0;
+    if (contexto.proprietario != getpid()) return falhar(EPERM);
+    return limpar_recursos();
+}

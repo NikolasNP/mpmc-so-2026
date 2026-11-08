@@ -18,6 +18,9 @@ typedef enum {
 int msg_init(int quantidade_produtores);
 int msg_send(int produtor, const mensagem_t *mensagem, msg_modo_t modo);
 int msg_receive(int produtor, mensagem_t *mensagem, msg_modo_t modo);
+/* Somente o pai inicializador pode remover: filhos recebem EPERM.
+ * Idempotente. Tenta todas as filas; preserva falhas para nova tentativa.
+ * Não chamar em handler de sinal; executar no fluxo normal de shutdown. */
 int msg_destroy(void);
 
 #endif

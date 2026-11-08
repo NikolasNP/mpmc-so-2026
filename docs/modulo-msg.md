@@ -38,3 +38,8 @@ Esperado: remoção completa, idempotência, reinicialização, `EPERM` no filho
 aceitação de remoção externa e continuação após `EACCES`. Uma falha de
 rollback deve conservar `ENOSPC` e permitir nova tentativa de limpeza.
 Estado RED: `make test-msg` falha na vinculação de `msg_destroy`, ainda ausente.
+
+Estado GREEN: os dez cenários de criação e remoção passam. `msg_destroy`
+reutiliza a limpeza privada, limita a destruição ao PID inicializador e
+permite repetir a remoção. Não instala sinais nem registra `atexit`: o
+principal controla o encerramento fora dos handlers.
