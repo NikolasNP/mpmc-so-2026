@@ -90,3 +90,129 @@ Estado GREEN: os oito testes do principal passam. Os auxiliares
 `inicializar_filas_msg` e `limpar_filas_msg` isolam o ciclo de vida do
 paradigma 2. `shutdown_sistema` propaga o status da limpeza. Os pontos do
 paradigma SHM e as implementações dos integrantes 4/5 permanecem pendentes.
+
+## Verificação reproduzível
+
+Pré-requisitos: Linux com IPC System V, GCC, Clang, Make e Python 3.
+Os testes funcionais usam apenas ferramentas do sistema. Para as métricas,
+instalar as versões fixadas em ambiente isolado, sem modificar o Python global:
+
+```sh
+python3 -m venv /tmp/mpmc-msg-tools
+/tmp/mpmc-msg-tools/bin/pip install -r tests/msg-quality-requirements.txt
+make test-msg-all
+make sanitize-msg
+make quality-msg MSG_PYTHON=/tmp/mpmc-msg-tools/bin/python \
+    MSG_CLANG_TIDY=/tmp/mpmc-msg-tools/bin/clang-tidy
+```
+
+`sanitize-msg` executa AddressSanitizer e UndefinedBehaviorSanitizer nas duas
+suítes. LeakSanitizer não funciona sob ptrace; nesta entrega foi necessário
+executar o alvo fora do rastreamento do sandbox, sem desativar o sanitizador.
+O supervisor C usa `_exit` nos casos isolados: a verificação de filas vazadas
+é explícita, não depende do LeakSanitizer. A integração encerra normalmente.
+
+`quality-msg` executa o analisador estático do GCC e produz
+`build/msg-quality.md`: McCabe pelo Lizard, complexidade cognitiva pelo
+clang-tidy e chamadas diretas pela AST do Clang. Limite 10 para cada função
+do módulo e para os dois auxiliares novos de integração. O principal e shell
+preexistentes não são reestruturados. Fan-in inclui os chamadores presentes
+em produção; os colegas ainda adicionarão chamadas ao transporte.
+
+As funções públicas representam quatro responsabilidades. Criação/remoção
+compartilham somente os auxiliares necessários à recuperação de erros;
+envio/recebimento compartilham validação e tradução do modo. O módulo depende
+dos tipos comuns e da libc/IPC; não depende de shell, produtores, consumidores
+ou SHM. Acesso à fila é O(1); inicialização e limpeza são O(P). Não há alocação
+por mensagem, espera ocupada nem troca de complexidade por microfunções sem propósito.
+
+## Guia de integração para os colegas
+
+1. O pai chama `msg_init(P)` uma única vez antes dos `fork`s. O principal já
+   contém essa conexão no paradigma 2. O uso atual supõe `fork`, sem `exec`.
+2. O produtor monta `mensagem_t`, escolhe um índice 1..P e chama `msg_send`.
+   O número sequencial é do emissor; o módulo não mantém contadores.
+3. O consumidor chama `msg_receive` uma vez por mensagem. Para `ack=1`, pode
+   escolher modo bloqueante; para `ack=2`, não bloqueante e contar sucessos
+   até atingir a quantidade ou receber `ENOMSG`.
+4. Um envio bem-sucedido significa entrada na fila, não confirmação de consumo.
+   O protocolo de ACK é dos integrantes 4/5; não colocar confirmações com tipo
+   1 nas filas de dados. Esta API não oferece transporte de ACK.
+5. O pai encerra/recolhe os filhos e chama `msg_destroy`. Nenhuma função do
+   módulo deve ser chamada em handler de sinal. Filhos não podem destruir filas.
+
+Exemplo de uso no fluxo normal de um consumidor, depois de preencher o índice:
+
+```c
+mensagem_t recebida;
+if (msg_receive(indice, &recebida, MSG_NAO_BLOQUEANTE) == 0) {
+    /* Registrar consumo e emitir ACK conforme o protocolo da equipe. */
+} else if (errno == ENOMSG) {
+    /* Informar quantas mensagens deste comando já foram consumidas. */
+} else {
+    /* Tratar EINTR, encerramento ou falha de comunicação no chamador. */
+}
+```
+
+### Erros e limites
+
+| Condição | Resultado |
+|---|---|
+| P <= 0, ponteiro nulo ou modo inválido | `EINVAL` |
+| Inicialização repetida ou limpeza ainda pendente | `EALREADY` em `msg_init` |
+| Módulo inativo ou em limpeza | `ENODEV` no transporte |
+| Índice fora de 1..P | `ENOENT` |
+| Envio não bloqueante em fila cheia | `EAGAIN` |
+| Recebimento não bloqueante sem dado | `ENOMSG` |
+| Operação interrompida por sinal | `EINTR`, sem repetição automática |
+| Destruição por filho | `EPERM` |
+| Payload curto | `EPROTO`; mensagem retirada, saída preservada |
+| Payload longo | `E2BIG`; mensagem mantida, saída preservada |
+| Fila removida | `EIDRM` em operação bloqueada, ou `EINVAL` ao usar ID já inválido |
+| Falhas de criação, alocação, permissões e remoção | `errno` correspondente preservado |
+
+Validação do transporte: estado, índice, ponteiro e modo, nessa ordem.
+Não inspecionar `errno` após sucesso. Uma remoção incompleta mantém a instância
+em limpeza pendente até `msg_destroy` concluir; nenhum recurso é esquecido.
+
+A capacidade das filas é a do sistema operacional, sem alteração de sysctls.
+O módulo usa uma instância privada por processo e não oferece sincronização
+entre threads. Processos criados por `fork` herdam a mesma referência aos
+recursos; execuções independentes criam recursos distintos. IPC não é removido
+automaticamente pelo kernel quando um processo morre: SIGKILL e falhas
+irrecuperáveis de permissão ficam fora da garantia de encerramento controlado.
+Não usar `ipcrm -a`; em recuperação manual, identificar somente as filas
+pertencentes à execução em `ipcs -q` e remover o ID específico com `ipcrm -q ID`.
+
+Referências: [msgget](https://man7.org/linux/man-pages/man2/msgget.2.html),
+[msgsnd/msgrcv](https://man7.org/linux/man-pages/man2/msgop.2.html),
+[msgctl](https://man7.org/linux/man-pages/man2/msgctl.2.html).
+
+## Evidências da entrega
+
+Validação em Linux, GCC 13.3.0 e Clang 18.1.3:
+
+| Verificação | Resultado |
+|---|---|
+| Testes do módulo (`make test-msg`) | 30 cenários aprovados |
+| Integração mínima (`make test-msg-integration`) | 8 cenários aprovados |
+| AddressSanitizer + UndefinedBehaviorSanitizer | Os mesmos 38 cenários aprovados |
+| GCC `-fanalyzer`, avisos tratados como erros | Sem diagnósticos no módulo |
+| Maior McCabe nas funções entregues | 7, limite 10 |
+| Maior complexidade cognitiva | 6, limite 10 |
+| Maior fan-out direto nas funções entregues | 5 |
+| Recursos IPC após os testes | Nenhuma fila remanescente observada |
+
+As medidas por função estão em [qualidade-msg.md](qualidade-msg.md), geradas
+pelo mesmo comando reproduzível. Não são métricas de todo o trabalho: o `main`
+preexistente já tinha McCabe 15 e tem 16 com a verificação da inicialização;
+refatorar o interpretador/controle principal pertence ao integrante 1.
+
+Os commits alternam `test(msg)` (RED) e `feat(msg)` (GREEN) para cada operação
+pública e para a integração. Os auxiliares privados acompanham a operação que
+os utiliza. A configuração das análises e esta documentação constituem um
+incremento final separado. Consulte `git log --reverse --oneline main..HEAD`.
+
+A branch permanece `feat/message-queues`, sem merge nem publicação. ACK,
+striped, geração de metadados e totais consumidos não foram implementados.
+Os testes de integração validam o ciclo de vida, não o programa MPMC completo.

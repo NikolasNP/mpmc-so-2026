@@ -1,0 +1,4 @@
+clang-tidy==23.1.4
+lizard==1.25.1
+pathspec==1.1.1
+Pygments==2.21.0
