@@ -1,0 +1,28 @@
+# Módulo de mensagens — integrante 3
+
+Branch de trabalho: `feat/message-queues`. Nenhum commit na `main`.
+
+## Contrato e fronteiras
+
+`msg_init`, `msg_destroy`, `msg_send` e `msg_receive` retornam zero em sucesso
+ou -1 com `errno`. O módulo oferece transporte; geração dos dados, lotes,
+striped, ACK, contadores e tempos pertencem aos demais integrantes.
+
+Inicializar antes de `fork`, usar os índices 1..P e finalizar no pai.
+O estado será privado ao módulo. `MSG_BLOQUEANTE` e `MSG_NAO_BLOQUEANTE`
+controlam a operação IPC, não a confirmação de consumo.
+
+## Testes e evolução
+
+Executar `make test-msg`. Cada cenário roda em processo isolado, com prazo
+máximo de 10 segundos. Um supervisor registra os IDs criados para remover
+somente as filas do teste, inclusive em falhas. Não é usado `ipcrm -a`.
+
+### 1. Inicialização — testes primeiro
+
+Resultados esperados: três filas distintas com permissão 0600; `EINVAL`
+para quantidade inválida; `EALREADY` para repetição; `ENOMEM` para falha de
+alocação; rollback e preservação de `ENOSPC` na terceira criação.
+
+Estado RED: a API foi declarada e os testes foram escritos antes da
+implementação. A ausência de `msg_init` deve impedir a vinculação inicial.
