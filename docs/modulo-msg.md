@@ -85,3 +85,8 @@ status de falha para não esconder o incidente. Falha do rollback é retomada
 antes da saída. Os testes registram IDs e limpam somente os próprios recursos.
 Estado RED: o principal ainda não chama o módulo, portanto não cria as duas
 filas esperadas nem reporta as falhas injetadas.
+
+Estado GREEN: os oito testes do principal passam. Os auxiliares
+`inicializar_filas_msg` e `limpar_filas_msg` isolam o ciclo de vida do
+paradigma 2. `shutdown_sistema` propaga o status da limpeza. Os pontos do
+paradigma SHM e as implementações dos integrantes 4/5 permanecem pendentes.
