@@ -15,6 +15,7 @@
 #include "../include/produtor.h"
 #include "../include/consumidor.h"
 #include "../include/msg_mod.h"
+#include "../include/consumo.h"
 
 //#include "shm_mod.h" 
 
@@ -188,10 +189,10 @@ static int shutdown_sistema(void) {
                filhos[i].pid, filhos[i].idx,
                segundos(filhos[i].inicio, filhos[i].fim));
 
-    /* TODO: imprimir o total de mensagens consumidas em cada estrutura 1..P
-     *   for (int i = 1; i <= P; i++)
-     *       printf("estrutura %d: %ld mensagens consumidas\n", i, xxx_total_consumido(i));
-     */
+    printf("\n--- mensagens consumidas por estrutura ---\n");
+    for (int i = 1; i <= P; i++)
+        printf("estrutura %d: %ld mensagens consumidas\n", i, consumo_total(i));
+    if (consumo_destroy() < 0) perror("consumo_destroy");
 
     /* TODO integrante 2/integração: remover recursos do paradigma SHM. */
     int resultado_limpeza = limpar_filas_msg();
@@ -229,6 +230,13 @@ int main(int argc, char **argv) {
 
     /* TODO integrante 2/integração: inicializar os buffers do paradigma SHM. */
     if (inicializar_filas_msg() != EXIT_SUCCESS) return EXIT_FAILURE;
+
+    /* contadores de consumo e confirmacoes (antes de qualquer fork) */
+    if (consumo_init(P) < 0) {
+        perror("consumo_init");
+        limpar_filas_msg();
+        return EXIT_FAILURE;
+    }
 
     printf("mpmc: %d estrutura(s), paradigma %d (%s)\n", P, paradigma,
            paradigma == PARADIGMA_SHM ? "memoria compartilhada" : "troca de mensagens");
