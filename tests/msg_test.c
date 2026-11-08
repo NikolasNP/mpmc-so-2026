@@ -49,6 +49,9 @@ int __wrap_msgget(key_t key, int flags)
 
 int __wrap_msgctl(int queue, int command, struct msqid_ds *info)
 {
+    if (command == IPC_RMID && fixture.remove_queue == -2) {
+        fixture.remove_queue = queue;
+    }
     if (command == IPC_RMID && queue == fixture.remove_queue &&
         fixture.remove_attempts > 0) {
         fixture.remove_attempts--;

@@ -31,3 +31,10 @@ Estado GREEN: `make test-msg` aprova os cinco cenários. `msg_init` usa
 `IPC_PRIVATE`, guarda estado privado e faz rollback. Auxiliares pequenos
 separam criação, remoção de uma fila, limpeza e retorno de erro. Falhas na
 limpeza conservam IDs para a futura operação pública `msg_destroy`.
+
+### 2. Remoção — testes primeiro
+
+Esperado: remoção completa, idempotência, reinicialização, `EPERM` no filho,
+aceitação de remoção externa e continuação após `EACCES`. Uma falha de
+rollback deve conservar `ENOSPC` e permitir nova tentativa de limpeza.
+Estado RED: `make test-msg` falha na vinculação de `msg_destroy`, ainda ausente.
