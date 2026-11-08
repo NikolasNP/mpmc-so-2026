@@ -26,3 +26,8 @@ alocação; rollback e preservação de `ENOSPC` na terceira criação.
 
 Estado RED: a API foi declarada e os testes foram escritos antes da
 implementação. A ausência de `msg_init` deve impedir a vinculação inicial.
+
+Estado GREEN: `make test-msg` aprova os cinco cenários. `msg_init` usa
+`IPC_PRIVATE`, guarda estado privado e faz rollback. Auxiliares pequenos
+separam criação, remoção de uma fila, limpeza e retorno de erro. Falhas na
+limpeza conservam IDs para a futura operação pública `msg_destroy`.

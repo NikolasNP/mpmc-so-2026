@@ -12,6 +12,9 @@ typedef enum {
 /* Todas as funções retornam 0 em sucesso ou -1, com errno, em erro.
  * Inicializar no pai antes de fork. Os filhos herdam acesso às filas.
  * Estado privado ao módulo; uso por processos, não por threads concorrentes. */
+/* Cria filas 1..P, exclusivas desta execução, com permissão 0600.
+ * EINVAL: P <= 0; EALREADY: já inicializado ou com limpeza pendente.
+ * Falha parcial preserva errno da criação e tenta remover tudo que criou. */
 int msg_init(int quantidade_produtores);
 int msg_send(int produtor, const mensagem_t *mensagem, msg_modo_t modo);
 int msg_receive(int produtor, mensagem_t *mensagem, msg_modo_t modo);
