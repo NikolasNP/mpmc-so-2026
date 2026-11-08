@@ -13,14 +13,14 @@
 
 
 typedef struct {
-    pid_t           pid;      
-    int             seq;      
-    struct timespec envio;    
+    pid_t           pid;      /* PID do emissor, preenchido pelo produtor. */
+    int             seq;      /* Sequência relativa ao processo emissor. */
+    struct timespec envio;    /* Horário de envio, preenchido pelo produtor. */
 } mensagem_t;
 
 
 typedef struct {
-    long       mtype;
+    long       mtype;         /* Tipo IPC positivo; não integra o tamanho do payload. */
     mensagem_t dado;
 } msg_ipc_t;
 

@@ -16,6 +16,10 @@ typedef enum {
  * EINVAL: P <= 0; EALREADY: já inicializado ou com limpeza pendente.
  * Falha parcial preserva errno da criação e tenta remover tudo que criou. */
 int msg_init(int quantidade_produtores);
+/* Transporta uma mensagem sem alterar seus campos. Índices válidos: 1..P.
+ * ENODEV: módulo não operacional; ENOENT: índice inexistente;
+ * EINVAL: ponteiro/modo inválido. Preserva erros do IPC, incluindo EAGAIN
+ * (fila cheia sem bloqueio), EINTR e erros de fila removida. */
 int msg_send(int produtor, const mensagem_t *mensagem, msg_modo_t modo);
 int msg_receive(int produtor, mensagem_t *mensagem, msg_modo_t modo);
 /* Somente o pai inicializador pode remover: filhos recebem EPERM.

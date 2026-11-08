@@ -52,3 +52,8 @@ rejeitar estado inativo ou limpeza pendente; retornar `EAGAIN` em fila cheia,
 espaço e liberação após remoção. O recebimento de referência usa diretamente
 o IPC do sistema, para não depender da futura função do módulo.
 Estado RED: a vinculação de `msg_send`, ainda ausente, falha.
+
+Estado GREEN: os 18 cenários passam. `msg_send` faz validação compartilhável,
+usa envelope zerado e copia somente os campos definidos. O tipo é 1 e o
+tamanho enviado é `sizeof(mensagem_t)`, sem o `long`. Não repete `EINTR`,
+não gera metadados, não aloca por envio e não implementa confirmação de consumo.

@@ -1,6 +1,7 @@
 #include "msg_mod.h"
 
 #include <errno.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <sys/msg.h>
 #include <unistd.h>
@@ -20,6 +21,12 @@ typedef struct {
 
 /* Copiado por fork; apenas o pai altera o ciclo de vida dos recursos. */
 static msg_contexto_t contexto;
+
+enum { MSG_TIPO_DADOS = 1 };
+
+/* System V lê o conteúdo imediatamente após o long inicial. */
+_Static_assert(offsetof(msg_ipc_t, dado) == sizeof(long),
+               "O payload IPC deve vir imediatamente apos mtype");
 
 static int falhar(int codigo)
 {
@@ -87,4 +94,35 @@ int msg_destroy(void)
     if (contexto.estado == MSG_INATIVO) return 0;
     if (contexto.proprietario != getpid()) return falhar(EPERM);
     return limpar_recursos();
+}
+
+static int validar_operacao(int produtor, const void *mensagem, msg_modo_t modo)
+{
+    if (contexto.estado != MSG_ATIVO) return falhar(ENODEV);
+    if (produtor < 1 || produtor > contexto.quantidade) return falhar(ENOENT);
+    if (mensagem == NULL) return falhar(EINVAL);
+    if (modo != MSG_BLOQUEANTE && modo != MSG_NAO_BLOQUEANTE) return falhar(EINVAL);
+    return 0;
+}
+
+static int flags_operacao(msg_modo_t modo)
+{
+    if (modo == MSG_NAO_BLOQUEANTE) return IPC_NOWAIT;
+    return 0;
+}
+
+int msg_send(int produtor, const mensagem_t *mensagem, msg_modo_t modo)
+{
+    if (validar_operacao(produtor, mensagem, modo) < 0) return -1;
+
+    /* Zerar o envelope e copiar campos evita enviar padding não inicializado. */
+    msg_ipc_t envelope = {0};
+    envelope.mtype = MSG_TIPO_DADOS;
+    envelope.dado.pid = mensagem->pid;
+    envelope.dado.seq = mensagem->seq;
+    envelope.dado.envio.tv_sec = mensagem->envio.tv_sec;
+    envelope.dado.envio.tv_nsec = mensagem->envio.tv_nsec;
+
+    return msgsnd(contexto.filas[produtor - 1], &envelope,
+                  sizeof envelope.dado, flags_operacao(modo));
 }
