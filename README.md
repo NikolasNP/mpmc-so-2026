@@ -42,13 +42,13 @@ IPC Unix, em dois paradigmas:
 | Ana | Consumidores e testes |
 
 ## Status
-- [ ] Interfaces definidas
-- [ ] Módulo shm
+- [x] Interfaces definidas
+- [x] Módulo shm
 - [x] Módulo msg (transporte e ciclo de vida; ver documentação específica)
-- [ ] Produtor / Consumidor
-- [ ] Processo principal
+- [x] Produtor / Consumidor
+- [x] Processo principal
 - [x] Integração e testes
-- [ ] Shutdown e limpeza de IPC
+- [x] Shutdown e limpeza de IPC
 
 ## Limpeza de IPC (se o programa travar)
     ipcs
