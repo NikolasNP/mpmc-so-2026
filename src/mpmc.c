@@ -17,6 +17,7 @@
 #include "../include/msg_mod.h"
 
 #include "../include/shm_mod.h"
+#include "../include/consumo.h"
 
 #define MAX_FILHOS 4096
 
@@ -216,8 +217,13 @@ static int shutdown_sistema(void) {
                filhos[i].pid, filhos[i].idx,
                segundos(filhos[i].inicio, filhos[i].fim));
 
-        /* TODO paradigma 2: o modulo msg nao conta consumidas (ver docs/modulo-msg.md). */
+    printf("\n--- mensagens consumidas por estrutura ---\n");
     imprimir_totais_shm();
+    if (paradigma == PARADIGMA_MSG) {
+        for (int i = 1; i <= P; i++)
+            printf("estrutura %d: %ld mensagens consumidas\n", i, consumo_total(i));
+    }
+    if (consumo_destroy() < 0) perror("consumo_destroy");
 
     int resultado_limpeza = limpar_filas_msg();
     if (limpar_shm() != EXIT_SUCCESS) resultado_limpeza = EXIT_FAILURE;
@@ -255,6 +261,14 @@ int main(int argc, char **argv) {
 
         if (inicializar_shm() != EXIT_SUCCESS) return EXIT_FAILURE;
     if (inicializar_filas_msg() != EXIT_SUCCESS) {
+        limpar_shm();
+        return EXIT_FAILURE;
+    }
+
+    /* contadores de consumo e confirmacoes (antes de qualquer fork) */
+    if (consumo_init(P) < 0) {
+        perror("consumo_init");
+        limpar_filas_msg();
         limpar_shm();
         return EXIT_FAILURE;
     }
