@@ -16,7 +16,8 @@
 #include "../include/consumidor.h"
 #include "../include/msg_mod.h"
 
-//#include "shm_mod.h" 
+#include "../include/shm_mod.h"
+#include "../include/consumo.h"
 
 #define MAX_FILHOS 4096
 
@@ -121,7 +122,7 @@ static void lanca_filho(char tipo, int idx, int n_msgs, int ack) {
         sigaction(SIGINT, &sa, NULL);
         sigprocmask(SIG_SETMASK, &antigo, NULL);
 
-        if (tipo == 'P') produtor_executar(paradigma, idx, n_msgs, ack);
+        if (tipo == 'P') produtor_executar(P, paradigma, idx, n_msgs, ack);
         else             consumidor_executar(paradigma, idx, n_msgs, ack);
 
         fflush(stdout);
@@ -162,7 +163,35 @@ static int inicializar_filas_msg(void) {
     return EXIT_FAILURE;
 }
 
+
+static int limpar_shm(void) {
+    if (paradigma != PARADIGMA_SHM) return EXIT_SUCCESS;
+    if (shm_destroy() == 0) return EXIT_SUCCESS;
+
+    perror("shm_destroy");
+    if (shm_destroy() < 0) perror("shm_destroy (nova tentativa)");
+    return EXIT_FAILURE;
+}
+
+static int inicializar_shm(void) {
+    if (paradigma != PARADIGMA_SHM) return EXIT_SUCCESS;
+    if (shm_init(P) == 0) return EXIT_SUCCESS;
+
+    perror("shm_init");
+    limpar_shm();
+    return EXIT_FAILURE;
+}
+
+/* Os filhos ja foram recolhidos quando isto roda. */
+static void imprimir_totais_shm(void) {
+    if (paradigma != PARADIGMA_SHM) return;
+    for (int i = 1; i <= P; i++)
+        printf("estrutura %d: %ld mensagens consumidas\n", i, shm_total_consumido(i));
+}
 static int shutdown_sistema(void) {
+
+    /* Paradigma 1: mesmo padrao do paradigma 2 (inicializar antes dos forks,
+    * remover no shutdown, com uma nova tentativa se a remocao falhar). */
     sigset_t bloq;
     struct timespec agora;
 
@@ -188,13 +217,16 @@ static int shutdown_sistema(void) {
                filhos[i].pid, filhos[i].idx,
                segundos(filhos[i].inicio, filhos[i].fim));
 
-    /* TODO: imprimir o total de mensagens consumidas em cada estrutura 1..P
-     *   for (int i = 1; i <= P; i++)
-     *       printf("estrutura %d: %ld mensagens consumidas\n", i, xxx_total_consumido(i));
-     */
+    printf("\n--- mensagens consumidas por estrutura ---\n");
+    imprimir_totais_shm();
+    if (paradigma == PARADIGMA_MSG) {
+        for (int i = 1; i <= P; i++)
+            printf("estrutura %d: %ld mensagens consumidas\n", i, consumo_total(i));
+    }
+    if (consumo_destroy() < 0) perror("consumo_destroy");
 
-    /* TODO integrante 2/integração: remover recursos do paradigma SHM. */
     int resultado_limpeza = limpar_filas_msg();
+    if (limpar_shm() != EXIT_SUCCESS) resultado_limpeza = EXIT_FAILURE;
 
     clock_gettime(CLOCK_MONOTONIC, &agora);
     printf("mpmc: tempo de operacao %.3f s\n", segundos(inicio_mpmc, agora));
@@ -227,8 +259,19 @@ int main(int argc, char **argv) {
     clock_gettime(CLOCK_MONOTONIC, &inicio_mpmc);
     instala_sinais();
 
-    /* TODO integrante 2/integração: inicializar os buffers do paradigma SHM. */
-    if (inicializar_filas_msg() != EXIT_SUCCESS) return EXIT_FAILURE;
+        if (inicializar_shm() != EXIT_SUCCESS) return EXIT_FAILURE;
+    if (inicializar_filas_msg() != EXIT_SUCCESS) {
+        limpar_shm();
+        return EXIT_FAILURE;
+    }
+
+    /* contadores de consumo e confirmacoes (antes de qualquer fork) */
+    if (consumo_init(P) < 0) {
+        perror("consumo_init");
+        limpar_filas_msg();
+        limpar_shm();
+        return EXIT_FAILURE;
+    }
 
     printf("mpmc: %d estrutura(s), paradigma %d (%s)\n", P, paradigma,
            paradigma == PARADIGMA_SHM ? "memoria compartilhada" : "troca de mensagens");

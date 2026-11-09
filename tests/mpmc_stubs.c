@@ -46,7 +46,7 @@ int __wrap_msgctl(int queue, int command, struct msqid_ds *info)
     return __real_msgctl(queue, command, info);
 }
 
-void produtor_executar(int paradigma, int idx, int n_msgs, int ack)
+int produtor_executar(int paradigma, int idx, int n_msgs, int ack)
 {
     (void)paradigma;
     (void)idx;
@@ -55,7 +55,7 @@ void produtor_executar(int paradigma, int idx, int n_msgs, int ack)
     _exit(90);
 }
 
-void consumidor_executar(int paradigma, int idx, int n_msgs, int ack)
+int consumidor_executar(int paradigma, int idx, int n_msgs, int ack)
 {
     (void)paradigma;
     (void)idx;
