@@ -121,7 +121,7 @@ static void lanca_filho(char tipo, int idx, int n_msgs, int ack) {
         sigaction(SIGINT, &sa, NULL);
         sigprocmask(SIG_SETMASK, &antigo, NULL);
 
-        if (tipo == 'P') produtor_executar(paradigma, idx, n_msgs, ack);
+        if (tipo == 'P') produtor_executar(P, paradigma, idx, n_msgs, ack);
         else             consumidor_executar(paradigma, idx, n_msgs, ack);
 
         fflush(stdout);
@@ -162,10 +162,7 @@ static int inicializar_filas_msg(void) {
     return EXIT_FAILURE;
 }
 
-static int shutdown_sistema(void) {
 
-    /* Paradigma 1: mesmo padrao do paradigma 2 (inicializar antes dos forks,
- * remover no shutdown, com uma nova tentativa se a remocao falhar). */
 static int limpar_shm(void) {
     if (paradigma != PARADIGMA_SHM) return EXIT_SUCCESS;
     if (shm_destroy() == 0) return EXIT_SUCCESS;
@@ -190,6 +187,10 @@ static void imprimir_totais_shm(void) {
     for (int i = 1; i <= P; i++)
         printf("estrutura %d: %ld mensagens consumidas\n", i, shm_total_consumido(i));
 }
+static int shutdown_sistema(void) {
+
+    /* Paradigma 1: mesmo padrao do paradigma 2 (inicializar antes dos forks,
+    * remover no shutdown, com uma nova tentativa se a remocao falhar). */
     sigset_t bloq;
     struct timespec agora;
 
