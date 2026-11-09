@@ -10,6 +10,7 @@
 #include "../include/consumidor.h"
 #include "../include/consumo.h"
 #include "../include/msg_mod.h"
+#include "../include/shm_mod.h"
 
 /*
  * Interface esperada do modulo de memoria compartilhada (integrante 2).
@@ -22,8 +23,7 @@
  *
  * Quando shm_mod.h for publicado, trocar esta declaracao pelo #include.
  */
-extern int shm_receive(int estrutura, mensagem_t *m, int bloqueante)
-    __attribute__((weak));
+
 
 /* Le uma mensagem da estrutura idx. Retorna 0, ou -1 com errno.
  * Estrutura vazia em modo nao bloqueante => errno = ENOMSG. */
@@ -34,8 +34,11 @@ static int receber(int paradigma, int idx, mensagem_t *m, int bloqueante) {
         if (paradigma == PARADIGMA_MSG) {
             r = msg_receive(idx, m, bloqueante ? MSG_BLOQUEANTE : MSG_NAO_BLOQUEANTE);
         } else if (paradigma == PARADIGMA_SHM) {
-            if (shm_receive == NULL) { errno = ENOSYS; return -1; }
-            r = shm_receive(idx, m, bloqueante);
+            shm_modo_t modo = bloqueante
+                ? SHM_BLOQUEANTE
+                : SHM_NAO_BLOQUEANTE;
+
+            r = shm_receive(idx, m, modo);
         } else {
             errno = EINVAL;
             return -1;
