@@ -182,12 +182,6 @@ static int inicializar_shm(void) {
     return EXIT_FAILURE;
 }
 
-/* Os filhos ja foram recolhidos quando isto roda. */
-static void imprimir_totais_shm(void) {
-    if (paradigma != PARADIGMA_SHM) return;
-    for (int i = 1; i <= P; i++)
-        printf("estrutura %d: %ld mensagens consumidas\n", i, shm_total_consumido(i));
-}
 static int shutdown_sistema(void) {
 
     /* Paradigma 1: mesmo padrao do paradigma 2 (inicializar antes dos forks,
@@ -218,11 +212,9 @@ static int shutdown_sistema(void) {
                segundos(filhos[i].inicio, filhos[i].fim));
 
     printf("\n--- mensagens consumidas por estrutura ---\n");
-    imprimir_totais_shm();
-    if (paradigma == PARADIGMA_MSG) {
-        for (int i = 1; i <= P; i++)
-            printf("estrutura %d: %ld mensagens consumidas\n", i, consumo_total(i));
-    }
+    /* mesmo contador (modulo consumo) para os dois paradigmas */
+    for (int i = 1; i <= P; i++)
+        printf("estrutura %d: %ld mensagens consumidas\n", i, consumo_total(i));
     if (consumo_destroy() < 0) perror("consumo_destroy");
 
     int resultado_limpeza = limpar_filas_msg();

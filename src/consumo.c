@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <signal.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <sys/ipc.h>
 #include <sys/sem.h>
 #include <sys/shm.h>
@@ -37,11 +38,12 @@ static int bloquear_sinal_ack(void) {
     return sigprocmask(SIG_BLOCK, &s, NULL);
 }
 
-/* Operacao P/V no semaforo; repete se interrompida por sinal. SEM_UNDO
- * devolve o semaforo se o consumidor morrer (SIGTERM) dentro da secao
- * critica, evitando travar os demais. */
-static int sem_op(int delta) {
-    struct sembuf op = { 0, (short)delta, SEM_UNDO };
+/* Semaforos do conjunto: 0 = mutex dos contadores; 1..P = vez do
+ * consumidor em cada estrutura. Operacao P/V que repete se interrompida
+ * por sinal. SEM_UNDO devolve o semaforo se o processo morrer (SIGTERM no
+ * shutdown) segurando-o, evitando travar os demais. */
+static int sem_op(int num, int delta, int flags) {
+    struct sembuf op = { (unsigned short)num, (short)delta, (short)(SEM_UNDO | flags) };
     while (semop(ctx.semid, &op, 1) < 0) {
         if (errno != EINTR) return -1;
     }
@@ -56,6 +58,7 @@ static void liberar_ipc(void) {
 
 int consumo_init(int P) {
     union semun arg;
+    unsigned short *iniciais = NULL;
     void *mem;
 
     if (P <= 0) return falhar(EINVAL);
@@ -69,10 +72,15 @@ int consumo_init(int P) {
     ctx.contadores = mem;
     for (int i = 0; i <= P; i++) ctx.contadores[i] = 0;
 
-    ctx.semid = semget(IPC_PRIVATE, 1, IPC_CREAT | 0600);
+    ctx.semid = semget(IPC_PRIVATE, P + 1, IPC_CREAT | 0600);
     if (ctx.semid < 0) goto erro;
-    arg.val = 1;                                   /* mutex livre */
-    if (semctl(ctx.semid, 0, SETVAL, arg) < 0) goto erro;
+    iniciais = malloc((size_t)(P + 1) * sizeof *iniciais);
+    if (iniciais == NULL) goto erro;
+    for (int i = 0; i <= P; i++) iniciais[i] = 1;  /* mutex e vezes livres */
+    arg.array = iniciais;
+    if (semctl(ctx.semid, 0, SETALL, arg) < 0) goto erro;
+    free(iniciais);
+    iniciais = NULL;
 
     if (bloquear_sinal_ack() < 0) goto erro;
 
@@ -83,6 +91,7 @@ int consumo_init(int P) {
 
 erro: {
         int e = errno;
+        free(iniciais);
         liberar_ipc();
         return falhar(e);
     }
@@ -97,9 +106,9 @@ int consumo_registrar(int idx) {
     if (!ctx.ativo) return falhar(ENODEV);
     if (idx < 1 || idx > ctx.P) return falhar(ENOENT);
 
-    if (sem_op(-1) < 0) return -1;
+    if (sem_op(0, -1, 0) < 0) return -1;
     ctx.contadores[idx]++;
-    if (sem_op(+1) < 0) return -1;
+    if (sem_op(0, +1, 0) < 0) return -1;
     return 0;
 }
 
@@ -108,10 +117,22 @@ long consumo_total(int idx) {
     if (!ctx.ativo) return falhar(ENODEV);
     if (idx < 1 || idx > ctx.P) return falhar(ENOENT);
 
-    if (sem_op(-1) < 0) return -1;
+    if (sem_op(0, -1, 0) < 0) return -1;
     v = ctx.contadores[idx];
-    if (sem_op(+1) < 0) return -1;
+    if (sem_op(0, +1, 0) < 0) return -1;
     return v;
+}
+
+int consumo_entrar(int idx, int bloqueante) {
+    if (!ctx.ativo) return falhar(ENODEV);
+    if (idx < 1 || idx > ctx.P) return falhar(ENOENT);
+    return sem_op(idx, -1, bloqueante ? 0 : IPC_NOWAIT);
+}
+
+int consumo_sair(int idx) {
+    if (!ctx.ativo) return falhar(ENODEV);
+    if (idx < 1 || idx > ctx.P) return falhar(ENOENT);
+    return sem_op(idx, +1, 0);
 }
 
 int consumo_destroy(void) {

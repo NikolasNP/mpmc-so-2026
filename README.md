@@ -15,6 +15,7 @@ IPC Unix, em dois paradigmas:
 - `src/msg_mod.c`     — módulo de filas de mensagens
 - `src/produtor.c`    — lógica do processo `produz`
 - `src/consumidor.c`  — lógica do processo `consome`
+- `src/consumo.c`     — total consumido por estrutura, vez do consumidor e confirmação (ack)
 - `include/common.h`  — constantes e estruturas compartilhadas
 - `docs/`, `tests/`   — documentação e roteiros de teste
 
@@ -31,6 +32,36 @@ IPC Unix, em dois paradigmas:
 - `p`: número de produtores (= número de buffers)
 - `paradigma`: 1 = memória compartilhada, 2 = troca de mensagens
 - `ack`: 1 = espera confirmação/bloqueia, 2 = não espera
+
+### Lançando com `&`
+O enunciado permite lançar o mpmc com ou sem `&`. Sem `&`, os comandos
+são digitados direto no prompt `>>`. Com `&`, o processo vai para segundo
+plano e o Unix o suspende ao tentar ler o terminal (`Stopped (tty input)`,
+sinal SIGTTIN). Basta trazê-lo de volta com `fg` para digitar os comandos:
+
+    $ ./mpmc 4 1 &
+    [1]+  Stopped (tty input)     ./mpmc 4 1
+    $ fg
+    >> produz 3 2 1 &
+
+Também é possível mandar os comandos por um pipe, sem terminal:
+
+    { echo "produz 1 3 2"; sleep 1; echo shutdown; } | ./mpmc 2 2
+
+O `&` no fim de `produz`/`consome` é aceito e ignorado: o processo filho
+sempre roda em paralelo e o mpmc volta ao `>>` na hora.
+
+## Testes
+    make test-consumidor   # consumidor, ack, vez do consumidor, exemplos do enunciado
+    make test-shm          # memória compartilhada
+    make test-msg-all      # filas de mensagens
+
+## Documentação dos módulos
+- [Processo principal](docs/processo-principal.md)
+- [Memória compartilhada](docs/modulo-shm.md)
+- [Troca de mensagens](docs/modulo-msg.md)
+- [Produtor](docs/modulo-produtor.md)
+- [Consumidor](docs/modulo-consumidor.md)
 
 ## Equipe
 | Integrante | Responsabilidade |

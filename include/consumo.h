@@ -8,9 +8,9 @@
  * Modulo de contabilidade de consumo (integrante 5).
  *
  * 1) Contadores compartilhados: um segmento shm guarda, para cada estrutura
- *    1..P, quantas mensagens ja foram consumidas. Um semaforo (com SEM_UNDO)
- *    protege os incrementos feitos por consumidores concorrentes. O mpmc le
- *    os totais no shutdown.
+ *    1..P, quantas mensagens ja foram consumidas (nos dois paradigmas). Um
+ *    semaforo (com SEM_UNDO) protege os incrementos feitos por consumidores
+ *    concorrentes. O mpmc le os totais no shutdown.
  *
  * 2) Confirmacao de consumo (ack=1 do produtor): a cada mensagem consumida o
  *    consumidor envia um sinal de tempo real (SIGRTMIN, via sigqueue) para o
@@ -40,6 +40,16 @@ int consumo_registrar(int idx);
 
 /* Total consumido da estrutura idx (1..P), ou -1 em erro. */
 long consumo_total(int idx);
+
+/* Vez do consumidor na estrutura idx: so um comando consome por vez retira
+ * mensagens de cada estrutura, entao cada consumidor recebe um bloco
+ * continuo e dois consumidores nunca dividem as mensagens e travam (ex.: 3
+ * mensagens e dois pedidos de 2). Os pedidos sao atendidos em ordem de
+ * chegada, como no exemplo 3.2 do enunciado.
+ * bloqueante = 0: retorna -1 com errno = EAGAIN se outro consumidor esta
+ * com a vez. Se o processo morrer com a vez, o kernel a devolve (SEM_UNDO). */
+int consumo_entrar(int idx, int bloqueante);
+int consumo_sair(int idx);
 
 /* Remove o segmento e o semaforo. So o processo que chamou consumo_init
  * pode remover (filhos recebem EPERM). Idempotente. */

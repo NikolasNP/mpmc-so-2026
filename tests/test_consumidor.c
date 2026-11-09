@@ -126,6 +126,32 @@ static void teste_concorrencia(void) {
     confirmacoes_pendentes();
 }
 
+static void teste_vez_do_consumidor(void) {
+    printf("consumidores na mesma estrutura sao atendidos em ordem\n");
+    pid_t c1 = fork();
+    if (c1 == 0) { silencia_stdout(); _exit(consumidor_executar(PARADIGMA_MSG, 2, 2, 1)); }
+    pausa_ms(100);
+    pid_t c2 = fork();
+    if (c2 == 0) { silencia_stdout(); _exit(consumidor_executar(PARADIGMA_MSG, 2, 2, 1)); }
+    pausa_ms(100);
+
+    pid_t c3 = fork();   /* ack=2 com a estrutura ocupada: nao espera */
+    if (c3 == 0) { silencia_stdout(); _exit(consumidor_executar(PARADIGMA_MSG, 2, 1, 2)); }
+    int st;
+    waitpid(c3, &st, 0);
+    CHECA(WIFEXITED(st) && WEXITSTATUS(st) == 0, "ack=2 com estrutura ocupada consome 0");
+
+    envia(2, 3);
+    waitpid(c1, &st, 0);
+    CHECA(WIFEXITED(st) && WEXITSTATUS(st) == 2, "primeiro consumidor leva as 2 primeiras");
+    pausa_ms(200);
+    CHECA(waitpid(c2, NULL, WNOHANG) == 0, "segundo espera com 1 de 2 (sem dividir e travar)");
+    envia(2, 1);
+    waitpid(c2, &st, 0);
+    CHECA(WIFEXITED(st) && WEXITSTATUS(st) == 2, "segundo termina com a 4a mensagem");
+    confirmacoes_pendentes();
+}
+
 static void teste_erros(void) {
     printf("erros de parametro e de estrutura\n");
     CHECA(consumidor_executar(PARADIGMA_MSG, 9, 1, 2) == -1, "estrutura inexistente");
@@ -155,6 +181,7 @@ int main(void) {
     teste_ack1_bloqueia();
     teste_produtor_espera_ack();
     teste_concorrencia();
+    teste_vez_do_consumidor();
     teste_erros();
     teste_destroy();
 

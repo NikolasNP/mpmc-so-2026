@@ -1,5 +1,5 @@
 #!/bin/sh
-# Testes de ponta a ponta do mpmc (paradigma 2) com os exemplos do enunciado.
+# Testes de ponta a ponta do mpmc (paradigmas 1 e 2) com os exemplos do enunciado.
 # Rodar com: make test-consumidor   (ou: sh tests/test_mpmc_consumidor.sh ./mpmc)
 
 MPMC=${1:-./mpmc}
@@ -47,6 +47,22 @@ echo "shutdown com consumidor bloqueado"
 saida=$({ echo "consome 1 2 1 &"; sleep 0.2; echo shutdown; } | timeout 10 "$MPMC" 1 2)
 checa "shutdown termina o consumidor" "$saida" "consumidor pid="
 checa "nada consumido" "$saida" "estrutura 1: 0 mensagens consumidas"
+
+for par in 1 2; do
+    echo "paradigma $par: dois consumidores de 2 com 3 mensagens"
+    saida=$({ echo "consome 1 2 1 &"; sleep 0.1; echo "consome 1 2 1 &"; sleep 0.1
+              echo "produz 1 3 2 &"; sleep 0.5; echo shutdown; } | timeout 10 "$MPMC" 1 $par)
+    checa "um consumidor termina (nao dividem e travam)" \
+          "$(printf '%s\n' "$saida" | grep -c 'terminou: 2')" "^1$"
+    checa "3 consumidas" "$saida" "estrutura 1: 3 mensagens consumidas"
+done
+
+echo "exemplo 3.1: quatro produtores, memoria compartilhada"
+saida=$({ echo "produz 3 2 1 &"; echo "consome 2 2 1 &"; sleep 0.2; echo "produz 2 5 1 &"
+          sleep 0.5; echo shutdown; } | timeout 10 "$MPMC" 4 1)
+checa "consumidor termina com 2" "$saida" "terminou: 2"
+checa "2 consumidas na estrutura 2" "$saida" "estrutura 2: 2 mensagens consumidas"
+checa "produtores ficam esperando" "$(printf '%s\n' "$saida" | grep -c 'aguardando consumo')" "^2$"
 
 echo "recursos IPC"
 checa "nenhum recurso IPC sobrando" "$(conta_ipc)" "^$ipc_antes$"
