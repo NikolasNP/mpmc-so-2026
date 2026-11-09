@@ -82,14 +82,19 @@ sempre roda em paralelo e o mpmc volta ao `>>` na hora.
 - [x] Shutdown e limpeza de IPC
 
 ## Limpeza de IPC (se o programa travar)
-    ipcs
-    ipcrm -q ID_DA_FILA_DA_EXECUCAO
+O `shutdown` (ou Ctrl+C) remove tudo. Se o mpmc for morto com `kill -9`,
+podem sobrar filas, segmentos de memória compartilhada e semáforos:
 
-Remova somente recursos da execução identificada, não todas as filas do usuário.
+    ipcs -q -m -s
+    ipcrm -q ID_DA_FILA        # filas (paradigma 2)
+    ipcrm -m ID_DO_SEGMENTO    # segmentos (paradigma 1 e contadores)
+    ipcrm -s ID_DO_SEMAFORO    # semáforos (paradigma 1 e contadores)
+
+Remova somente recursos da execução identificada, não todos os do usuário.
 
 ## Entrega do integrante 3
 
-O transporte por filas tem testes independentes dos módulos ainda pendentes:
+O transporte por filas tem testes independentes dos demais módulos:
 
 ```sh
 make test-msg-all
@@ -98,7 +103,6 @@ make sanitize-msg
 
 Consulte [o contrato, histórico TDD e guia de integração](docs/modulo-msg.md).
 As ferramentas de métricas e seu comando de execução estão documentados ali.
-ACK, striped, metadados gerados pelo produtor e totais consumidos continuam
-com os integrantes responsáveis. O `make` da aplicação completa ainda depende
-das declarações e implementações de produtores/consumidores; os substitutos
-usados na suíte de integração não fazem parte do executável de produção.
+ACK, striped, metadados gerados pelo produtor e totais consumidos ficam nos
+módulos de produtor e consumidor. Os substitutos usados na suíte de
+integração não fazem parte do executável de produção.
