@@ -46,8 +46,9 @@ int __wrap_msgctl(int queue, int command, struct msqid_ds *info)
     return __real_msgctl(queue, command, info);
 }
 
-int produtor_executar(int paradigma, int idx, int n_msgs, int ack)
+int produtor_executar(int P, int paradigma, int idx, int n_msgs, int ack)
 {
+    (void)P;
     (void)paradigma;
     (void)idx;
     (void)n_msgs;
