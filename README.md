@@ -47,7 +47,7 @@ IPC Unix, em dois paradigmas:
 - [x] Módulo msg (transporte e ciclo de vida; ver documentação específica)
 - [ ] Produtor / Consumidor
 - [ ] Processo principal
-- [ ] Integração e testes
+- [x] Integração e testes
 - [ ] Shutdown e limpeza de IPC
 
 ## Limpeza de IPC (se o programa travar)
