@@ -12,8 +12,8 @@
 #define TEST_MAX_QUEUES 256
 #define TEST_TIMEOUT_MS 10000
 
-/* Instrumentação pertence somente ao executável de testes. O supervisor
- * recebe todos os IDs criados e limpa recursos mesmo se o caso abortar. */
+
+
 static struct {
     int ledger_fd;
     int ready_fd;
@@ -135,7 +135,7 @@ void test_read_ready(int fd)
 void test_assert_waiting(int fd)
 {
     struct pollfd event = { .fd = fd, .events = POLLIN };
-    /* Janela de observação de ausência de conclusão, sem sleep. */
+
     CHECK(poll(&event, 1, 50) == 0);
 }
 
@@ -160,8 +160,8 @@ void test_start_interrupts(void)
     action.sa_handler = handle_interrupt;
     sigemptyset(&action.sa_mask);
     CHECK(sigaction(SIGALRM, &action, NULL) == 0);
-    /* O sinal repetido é o estímulo do teste; não depende de acertar a
-     * janela entre a notificação por pipe e a entrada na chamada bloqueante. */
+
+
     struct itimerval timer = {
         .it_interval = { .tv_usec = 20000 },
         .it_value = { .tv_usec = 20000 }

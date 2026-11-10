@@ -19,12 +19,12 @@ typedef struct {
     msg_estado_t estado;
 } msg_contexto_t;
 
-/* Copiado por fork; apenas o pai altera o ciclo de vida dos recursos. */
+
 static msg_contexto_t contexto;
 
 enum { MSG_TIPO_DADOS = 1 };
 
-/* System V lê o conteúdo imediatamente após o long inicial. */
+
 _Static_assert(offsetof(msg_ipc_t, dado) == sizeof(long),
                "O payload IPC deve vir imediatamente apos mtype");
 
@@ -44,7 +44,7 @@ static int remover_fila(int *identificador)
     return 0;
 }
 
-/* Tenta todas as filas. Preserva as que falharam para uma nova tentativa. */
+
 static int limpar_recursos(void)
 {
     int primeiro_erro = 0;
@@ -115,7 +115,7 @@ int msg_send(int produtor, const mensagem_t *mensagem, msg_modo_t modo)
 {
     if (validar_operacao(produtor, mensagem, modo) < 0) return -1;
 
-    /* Zerar o envelope e copiar campos evita enviar padding não inicializado. */
+
     msg_ipc_t envelope = {0};
     envelope.mtype = MSG_TIPO_DADOS;
     envelope.dado.pid = mensagem->pid;
@@ -136,8 +136,8 @@ int msg_receive(int produtor, mensagem_t *mensagem, msg_modo_t modo)
                             sizeof envelope.dado, MSG_TIPO_DADOS,
                             flags_operacao(modo));
     if (tamanho < 0) return -1;
-    /* Uma mensagem curta já saiu da fila, mas não constitui um dado válido.
-     * Mensagem longa permanece na fila: MSG_NOERROR não é utilizado. */
+
+
     if ((size_t)tamanho != sizeof envelope.dado) return falhar(EPROTO);
 
     *mensagem = envelope.dado;

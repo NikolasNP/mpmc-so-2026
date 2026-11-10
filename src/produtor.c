@@ -15,7 +15,7 @@
 static int envia_mensagem(int paradigma, int destino, int seq_local) {
     mensagem_t msg;
 
-    // Preenche os dados da mensagem conforme common.h
+
     msg.pid = getpid();
     msg.seq = seq_local;
     clock_gettime(CLOCK_REALTIME, &msg.envio);
@@ -36,18 +36,18 @@ int produtor_executar(int P, int paradigma, int p_idx, int n_msgs, int ack) {
         return -1;
     }
 
-    consumo_preparar_confirmacao(); 
+    consumo_preparar_confirmacao();
 
-    /* Caso p > 0: envio direcionado a um produtor/estrutura especifica */
+
     if (p_idx > 0) {
         for (int i = 1; i <= n_msgs; i++) {
-            if (envia_mensagem(paradigma, p_idx, i) < 0) { 
+            if (envia_mensagem(paradigma, p_idx, i) < 0) {
                 fprintf(stderr, "[Produtor %d] Falha no envio da msg %d para destino %d.\n", pid, i, p_idx);
                 return -1;
             }
         }
-    } 
-    /* Caso p == 0: padrao striped distribuindo ciclicamente entre 1 e P */
+    }
+
     else if (p_idx == 0) {
         if (P <= 0) {
             fprintf(stderr, "[Produtor %d] Erro: Quantidade de estruturas IPC invalida.\n", pid);
@@ -55,9 +55,9 @@ int produtor_executar(int P, int paradigma, int p_idx, int n_msgs, int ack) {
         }
 
         for (int i = 1; i <= n_msgs; i++) {
-            // Distribuicao de 1 ate P usando o resto da divisao
+
             int destino = ((i - 1) % P) + 1;
-            
+
             if (envia_mensagem(paradigma, destino, i) < 0) {
                 fprintf(stderr, "[Produtor %d] Falha no envio striped da msg %d para destino %d.\n", pid, i, destino);
                 return -1;

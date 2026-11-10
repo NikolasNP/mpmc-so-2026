@@ -21,14 +21,14 @@
 
 #define MAX_FILHOS 4096
 
-//tabela de filhos
+
 
 typedef struct {
     pid_t pid;
-    char  tipo;                         /* 'P' produtor, 'C' consumidor */
-    int   idx;                          /* estrutura usada */
+    char  tipo;
+    int   idx;
     struct timespec inicio, fim;
-    volatile sig_atomic_t ativo;        /* 1 = ainda rodando */
+    volatile sig_atomic_t ativo;
 } filho_t;
 
 static filho_t filhos[MAX_FILHOS];
@@ -36,16 +36,16 @@ static int n_filhos = 0;
 
 static int P, paradigma;
 static struct timespec inicio_mpmc;
-static volatile sig_atomic_t encerrar = 0;   /* ligado pelo SIGINT */
+static volatile sig_atomic_t encerrar = 0;
 
 static double segundos(struct timespec a, struct timespec b) {
     return (b.tv_sec - a.tv_sec) + (b.tv_nsec - a.tv_nsec) / 1e9;
 }
 
-// tratamento de sinais 
 
-/* Recolhe filhos que terminaram (evita zumbis) e anota a hora do fim.
- * Usa so funcoes seguras para handler de sinal. */
+
+
+
 static void recolhe_filhos(void) {
     int errno_salvo = errno;
     pid_t pid;
@@ -63,20 +63,20 @@ static void recolhe_filhos(void) {
 
 static void trata_sigchld(int sig) { (void)sig; recolhe_filhos(); }
 
-/* Nao encerra aqui: so avisa o laco principal. O shutdown roda fora do handler. */
+
 static void trata_sigint(int sig)  { (void)sig; encerrar = 1; }
 
 static void instala_sinais(void) {
     struct sigaction sa;
 
-    /* SIGCHLD: com SA_RESTART, o fgets nao e interrompido quando um filho termina */
+
     memset(&sa, 0, sizeof sa);
     sa.sa_handler = trata_sigchld;
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = SA_RESTART | SA_NOCLDSTOP;
     sigaction(SIGCHLD, &sa, NULL);
 
-    /* SIGINT: SEM SA_RESTART, para o fgets retornar (EINTR) e o laco ver a flag */
+
     memset(&sa, 0, sizeof sa);
     sa.sa_handler = trata_sigint;
     sigemptyset(&sa.sa_mask);
@@ -84,7 +84,7 @@ static void instala_sinais(void) {
     sigaction(SIGINT, &sa, NULL);
 }
 
-//criacao de filhos
+
 
 static void lanca_filho(char tipo, int idx, int n_msgs, int ack) {
     sigset_t bloq, antigo;
@@ -95,13 +95,13 @@ static void lanca_filho(char tipo, int idx, int n_msgs, int ack) {
         return;
     }
 
-    /* Bloqueia SIGCHLD entre o fork e o registro na tabela. Sem isso, um filho
-     * que termina muito rapido poderia ser recolhido antes de ser registrado. */
+
+
     sigemptyset(&bloq);
     sigaddset(&bloq, SIGCHLD);
     sigprocmask(SIG_BLOCK, &bloq, &antigo);
 
-    fflush(stdout);                 /* evita saida duplicada no filho */
+    fflush(stdout);
     pid = fork();
 
     if (pid < 0) {
@@ -110,7 +110,7 @@ static void lanca_filho(char tipo, int idx, int n_msgs, int ack) {
         return;
     }
 
-    if (pid == 0) {                 //FILHO
+    if (pid == 0) {
         struct sigaction sa;
         memset(&sa, 0, sizeof sa);
         sigemptyset(&sa.sa_mask);
@@ -118,7 +118,7 @@ static void lanca_filho(char tipo, int idx, int n_msgs, int ack) {
         sa.sa_handler = SIG_DFL;
         sigaction(SIGCHLD, &sa, NULL);
         sigaction(SIGTERM, &sa, NULL);
-        sa.sa_handler = SIG_IGN;    /* Ctrl+C e tratado so pelo mpmc */
+        sa.sa_handler = SIG_IGN;
         sigaction(SIGINT, &sa, NULL);
         sigprocmask(SIG_SETMASK, &antigo, NULL);
 
@@ -129,7 +129,7 @@ static void lanca_filho(char tipo, int idx, int n_msgs, int ack) {
         _exit(0);
     }
 
-    // PAI
+
     filhos[n_filhos].pid  = pid;
     filhos[n_filhos].tipo = tipo;
     filhos[n_filhos].idx  = idx;
@@ -141,10 +141,10 @@ static void lanca_filho(char tipo, int idx, int n_msgs, int ack) {
     printf("%s lancado (pid %d)\n", tipo == 'P' ? "produtor" : "consumidor", pid);
 }
 
-//shutdown
 
-/* Executado fora dos handlers. Uma nova tentativa resolve falhas transitórias,
- * mas o status continua indicando que houve erro durante o encerramento. */
+
+
+
 static int limpar_filas_msg(void) {
     if (paradigma != PARADIGMA_MSG) return EXIT_SUCCESS;
     if (msg_destroy() == 0) return EXIT_SUCCESS;
@@ -184,17 +184,17 @@ static int inicializar_shm(void) {
 
 static int shutdown_sistema(void) {
 
-    /* Paradigma 1: mesmo padrao do paradigma 2 (inicializar antes dos forks,
-    * remover no shutdown, com uma nova tentativa se a remocao falhar). */
+
+
     sigset_t bloq;
     struct timespec agora;
 
-    /* a partir daqui o shutdown controla sozinho o recolhimento dos filhos */
+
     sigemptyset(&bloq);
     sigaddset(&bloq, SIGCHLD);
     sigprocmask(SIG_BLOCK, &bloq, NULL);
 
-    recolhe_filhos();               /* quem ja tinha terminado */
+    recolhe_filhos();
 
     for (int i = 0; i < n_filhos; i++) {
         if (!filhos[i].ativo) continue;
@@ -212,7 +212,7 @@ static int shutdown_sistema(void) {
                segundos(filhos[i].inicio, filhos[i].fim));
 
     printf("\n--- mensagens consumidas por estrutura ---\n");
-    /* mesmo contador (modulo consumo) para os dois paradigmas */
+
     for (int i = 1; i <= P; i++)
         printf("estrutura %d: %ld mensagens consumidas\n", i, consumo_total(i));
     if (consumo_destroy() < 0) perror("consumo_destroy");
@@ -225,7 +225,7 @@ static int shutdown_sistema(void) {
     return resultado_limpeza;
 }
 
-//main 
+
 
 static int le_inteiro(const char *s, int *out) {
     char *fim;
@@ -257,7 +257,7 @@ int main(int argc, char **argv) {
         return EXIT_FAILURE;
     }
 
-    /* contadores de consumo e confirmacoes (antes de qualquer fork) */
+
     if (consumo_init(P) < 0) {
         perror("consumo_init");
         limpar_filas_msg();
@@ -272,7 +272,7 @@ int main(int argc, char **argv) {
         int r = shell_ler(&cmd, P, paradigma);
 
         if (r == SHELL_EOF) { printf("\n"); break; }
-        if (r == SHELL_INTR) continue;          /* o while confere 'encerrar' */
+        if (r == SHELL_INTR) continue;
 
         if (cmd.tipo == CMD_SHUTDOWN) break;
         if (cmd.tipo == CMD_ERRO)     printf("erro: %s\n", cmd.erro);

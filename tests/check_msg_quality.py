@@ -61,7 +61,7 @@ def call_graph(source, names):
                 declaration = reference.get("referencedDecl", {})
                 if declaration.get("kind") == "FunctionDecl":
                     calls.add(declaration["name"])
-        calls.discard("__errno_location")  # Expansão de errno, não uma dependência direta.
+        calls.discard("__errno_location")
         graph[definition["name"]] = calls
     return graph
 

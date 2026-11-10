@@ -8,7 +8,7 @@
 
 #define MAX_TOKENS 8
 
-/* Converte s em inteiro, rejeitando lixo como "3x" ou "". */
+
 static int parse_int(const char *s, int *out) {
     char *fim;
     long v;
@@ -43,7 +43,7 @@ int shell_ler(comando_t *c, int P, int paradigma) {
         return SHELL_EOF;
     }
 
-    /* linha maior que o buffer: descarta o resto e avisa */
+
     if (!strchr(linha, '\n') && !feof(stdin)) {
         int ch;
         while ((ch = getchar()) != '\n' && ch != EOF) ;
@@ -51,7 +51,7 @@ int shell_ler(comando_t *c, int P, int paradigma) {
         return SHELL_OK;
     }
 
-    /* o "&" no fim e aceito e ignorado (o fork ja deixa em segundo plano) */
+
     {
         size_t len = strlen(linha);
         while (len > 0 && (linha[len-1] == '\n' || linha[len-1] == ' ' ||
@@ -68,7 +68,7 @@ int shell_ler(comando_t *c, int P, int paradigma) {
         tok[n++] = t;
     }
 
-    if (n == 0) return SHELL_OK;                 /* CMD_VAZIO */
+    if (n == 0) return SHELL_OK;
 
     if (strcmp(tok[0], "shutdown") == 0) {
         if (n != 1) { set_erro(c, "uso: shutdown"); return SHELL_OK; }

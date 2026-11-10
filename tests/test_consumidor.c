@@ -1,6 +1,6 @@
-/* Testes do consumidor e do modulo consumo (integrante 5).
- * Usa IPC real (filas do modulo msg + shm/sem do modulo consumo).
- * Rodar com: make test-consumidor */
+
+
+
 #define _POSIX_C_SOURCE 200809L
 
 #include <errno.h>
@@ -36,7 +36,7 @@ static void envia(int idx, int n) {
     }
 }
 
-/* conta confirmacoes ja pendentes para este processo, sem bloquear */
+
 static int confirmacoes_pendentes(void) {
     sigset_t s;
     struct timespec zero = { 0, 0 };
@@ -135,7 +135,7 @@ static void teste_vez_do_consumidor(void) {
     if (c2 == 0) { silencia_stdout(); _exit(consumidor_executar(PARADIGMA_MSG, 2, 2, 1)); }
     pausa_ms(100);
 
-    pid_t c3 = fork();   /* ack=2 com a estrutura ocupada: nao espera */
+    pid_t c3 = fork();
     if (c3 == 0) { silencia_stdout(); _exit(consumidor_executar(PARADIGMA_MSG, 2, 1, 2)); }
     int st;
     waitpid(c3, &st, 0);

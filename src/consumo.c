@@ -11,21 +11,21 @@
 #include <sys/shm.h>
 #include <unistd.h>
 
-/* Linux exige que o chamador defina union semun. */
+
 union semun {
     int              val;
     struct semid_ds *buf;
     unsigned short  *array;
 };
 
-/* Estado do modulo: preenchido no pai antes do fork e herdado pelos filhos
- * (o shmat tambem e herdado, entao os filhos ja enxergam os contadores). */
+
+
 static struct {
     int    ativo;
     int    P;
     int    shmid;
     int    semid;
-    long  *contadores;      /* contadores[1..P]; a posicao 0 nao e usada */
+    long  *contadores;
     pid_t  dono;
 } ctx = { 0, 0, -1, -1, NULL, 0 };
 
@@ -38,10 +38,10 @@ static int bloquear_sinal_ack(void) {
     return sigprocmask(SIG_BLOCK, &s, NULL);
 }
 
-/* Semaforos do conjunto: 0 = mutex dos contadores; 1..P = vez do
- * consumidor em cada estrutura. Operacao P/V que repete se interrompida
- * por sinal. SEM_UNDO devolve o semaforo se o processo morrer (SIGTERM no
- * shutdown) segurando-o, evitando travar os demais. */
+
+
+
+
 static int sem_op(int num, int delta, int flags) {
     struct sembuf op = { (unsigned short)num, (short)delta, (short)(SEM_UNDO | flags) };
     while (semop(ctx.semid, &op, 1) < 0) {
@@ -76,7 +76,7 @@ int consumo_init(int P) {
     if (ctx.semid < 0) goto erro;
     iniciais = malloc((size_t)(P + 1) * sizeof *iniciais);
     if (iniciais == NULL) goto erro;
-    for (int i = 0; i <= P; i++) iniciais[i] = 1;  /* mutex e vezes livres */
+    for (int i = 0; i <= P; i++) iniciais[i] = 1;
     arg.array = iniciais;
     if (semctl(ctx.semid, 0, SETALL, arg) < 0) goto erro;
     free(iniciais);
@@ -169,7 +169,7 @@ int consumo_aguardar_confirmacoes(int n) {
             if (errno == EINTR) continue;
             return -1;
         }
-        /* so conta confirmacoes enviadas com sigqueue por um consumidor */
+
         if (info.si_code == SI_QUEUE) recebidas++;
     }
     return recebidas;

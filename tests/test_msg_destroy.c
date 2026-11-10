@@ -52,10 +52,10 @@ static void retries_failed_cleanup(void)
 
 static void retries_failed_rollback(void)
 {
-    /* Obtem um ID para configurar a injeção antes da criação seguinte. */
+
     CHECK(msg_init(1) == 0);
     CHECK(msg_destroy() == 0);
-    /* O wrapper conhece a primeira fila criada nesta tentativa por modo -2. */
+
     test_fail_removal(-2, 1);
     test_fail_creation(4);
     CHECK_ERROR(msg_init(3), ENOSPC);

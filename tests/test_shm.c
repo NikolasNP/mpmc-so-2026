@@ -1,5 +1,5 @@
-/* Testes do modulo shm (paradigma 1). Cada cenario roda em processo proprio,
- * com prazo de 10 s, e confere que nenhum recurso IPC sobrou. */
+
+
 #define _POSIX_C_SOURCE 200809L
 
 #include <errno.h>
@@ -53,7 +53,7 @@ static int contar_linhas(const char *arquivo)
     return n;
 }
 
-/* ---------- cenarios ---------- */
+
 
 static void t_init_argumentos(void)
 {
@@ -71,7 +71,7 @@ static void t_validacao(void)
 {
     mensagem_t m = nova(1), saida = nova(9);
 
-    CHECK_ERRNO(shm_send(1, &m, SHM_BLOQUEANTE), ENODEV);      /* antes do init */
+    CHECK_ERRNO(shm_send(1, &m, SHM_BLOQUEANTE), ENODEV);
     CHECK_ERRNO(shm_receive(1, &saida, SHM_BLOQUEANTE), ENODEV);
     CHECK(shm_init(2) == 0);
     CHECK_ERRNO(shm_send(0, &m, SHM_BLOQUEANTE), ENOENT);
@@ -82,7 +82,7 @@ static void t_validacao(void)
     CHECK_ERRNO(shm_send(1, &m, (shm_modo_t)7), EINVAL);
     CHECK_ERRNO(shm_total_consumido(3), ENOENT);
     CHECK(shm_destroy() == 0);
-    CHECK_ERRNO(shm_send(1, &m, SHM_BLOQUEANTE), ENODEV);      /* depois do destroy */
+    CHECK_ERRNO(shm_send(1, &m, SHM_BLOQUEANTE), ENODEV);
 }
 
 static void t_fifo_e_campos(void)
@@ -107,13 +107,13 @@ static void t_vazio_e_cheio_sem_bloqueio(void)
 
     CHECK(shm_init(2) == 0);
     CHECK_ERRNO(shm_receive(1, &r, SHM_NAO_BLOQUEANTE), ENOMSG);
-    CHECK(r.seq == 77);                                         /* saida preservada */
+    CHECK(r.seq == 77);
     capacidade = enche(1);
-    CHECK(capacidade > 40);                                     /* 2048 bytes ~ 84 msgs */
+    CHECK(capacidade > 40);
     CHECK_ERRNO(shm_send(1, &m, SHM_NAO_BLOQUEANTE), EAGAIN);
-    CHECK(shm_send(2, &m, SHM_NAO_BLOQUEANTE) == 0);            /* outro buffer livre */
+    CHECK(shm_send(2, &m, SHM_NAO_BLOQUEANTE) == 0);
     CHECK(shm_receive(1, &r, SHM_NAO_BLOQUEANTE) == 0);
-    CHECK(shm_send(1, &m, SHM_NAO_BLOQUEANTE) == 0);            /* abriu uma vaga */
+    CHECK(shm_send(1, &m, SHM_NAO_BLOQUEANTE) == 0);
     CHECK(shm_destroy() == 0);
 }
 
@@ -123,7 +123,7 @@ static void t_circular_varias_voltas(void)
     int seq = 0, esperado = 1;
 
     CHECK(shm_init(1) == 0);
-    for (int rodada = 0; rodada < 400; rodada++) {              /* >> capacidade */
+    for (int rodada = 0; rodada < 400; rodada++) {
         m = nova(++seq);
         CHECK(shm_send(1, &m, SHM_NAO_BLOQUEANTE) == 0);
         if (rodada % 3 == 2) {
@@ -147,7 +147,7 @@ static void t_envio_bloqueante_destrava(void)
     filho = fork();
     if (filho == 0) _exit(shm_send(1, &m, SHM_BLOQUEANTE) == 0 ? 0 : 1);
     espera_ms(150);
-    CHECK(waitpid(filho, &status, WNOHANG) == 0);               /* segue bloqueado */
+    CHECK(waitpid(filho, &status, WNOHANG) == 0);
     CHECK(shm_receive(1, &r, SHM_BLOQUEANTE) == 0);
     CHECK(waitpid(filho, &status, 0) == filho);
     CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
@@ -171,7 +171,7 @@ static void t_recebimento_bloqueante_destrava(void)
     CHECK(shm_send(1, &m, SHM_BLOQUEANTE) == 0);
     CHECK(waitpid(filho, &status, 0) == filho);
     CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
-    CHECK(shm_receive(1, &r, SHM_NAO_BLOQUEANTE) == -1 && errno == ENOMSG);  /* o filho levou */
+    CHECK(shm_receive(1, &r, SHM_NAO_BLOQUEANTE) == -1 && errno == ENOMSG);
     CHECK(shm_total_consumido(1) == 1);
     CHECK(shm_destroy() == 0);
 }
@@ -186,8 +186,8 @@ static void t_filho_nao_destroi(void)
     if (filho == 0) _exit((shm_destroy() == -1 && errno == EPERM) ? 0 : 1);
     CHECK(waitpid(filho, &status, 0) == filho);
     CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
-    CHECK(shm_get_total() == 2);                                /* pai segue operacional */
-    CHECK(shm_destroy() == 0 && shm_destroy() == 0);            /* idempotente */
+    CHECK(shm_get_total() == 2);
+    CHECK(shm_destroy() == 0 && shm_destroy() == 0);
 }
 
 static void t_reinicializacao(void)
@@ -207,14 +207,14 @@ static void t_turno_consumidor(void)
     CHECK(shm_init(2) == 0);
     CHECK(shm_consumidor_entrar(1, SHM_NAO_BLOQUEANTE) == 0);
     CHECK_ERRNO(shm_consumidor_entrar(1, SHM_NAO_BLOQUEANTE), EAGAIN);
-    CHECK(shm_consumidor_entrar(2, SHM_NAO_BLOQUEANTE) == 0);   /* turno e por buffer */
+    CHECK(shm_consumidor_entrar(2, SHM_NAO_BLOQUEANTE) == 0);
     CHECK_ERRNO(shm_consumidor_entrar(1, (shm_modo_t)9), EINVAL);
     CHECK_ERRNO(shm_consumidor_entrar(5, SHM_NAO_BLOQUEANTE), ENOENT);
     CHECK(shm_consumidor_sair(1) == 0 && shm_consumidor_sair(2) == 0);
-    CHECK(shm_consumidor_entrar(1, SHM_NAO_BLOQUEANTE) == 0);   /* devolvido */
+    CHECK(shm_consumidor_entrar(1, SHM_NAO_BLOQUEANTE) == 0);
     CHECK(shm_consumidor_sair(1) == 0);
 
-    /* consumidor morto com o turno nao pode travar os demais (SEM_UNDO) */
+
     filho = fork();
     if (filho == 0) {
         if (shm_consumidor_entrar(1, SHM_BLOQUEANTE) < 0) _exit(1);
@@ -225,7 +225,7 @@ static void t_turno_consumidor(void)
     CHECK(shm_destroy() == 0);
 }
 
-/* 2 produtores x 4 consumidores, 1024 mensagens, 1 buffer (bem maior que a capacidade). */
+
 #define POR_PRODUTOR 512
 #define N_CONSUMIDORES 4
 
@@ -275,16 +275,16 @@ static void t_concorrencia(void)
     while (read(canal[0], &v, sizeof v) == (ssize_t)sizeof v) {
         int p = (v.pid == produtores[0]) ? 0 : (v.pid == produtores[1]) ? 1 : -1;
         CHECK(p >= 0 && v.seq >= 1 && v.seq <= POR_PRODUTOR);
-        CHECK(visto[p][v.seq] == 0);                            /* nada duplicado */
+        CHECK(visto[p][v.seq] == 0);
         visto[p][v.seq] = 1;
         total++;
     }
-    CHECK(total == 2 * POR_PRODUTOR);                           /* nada perdido */
+    CHECK(total == 2 * POR_PRODUTOR);
     CHECK(shm_total_consumido(1) == 2 * POR_PRODUTOR);
     CHECK(shm_destroy() == 0);
 }
 
-/* ---------- executor: cada cenario em processo isolado ---------- */
+
 
 typedef struct { const char *nome; void (*fn)(void); } cenario_t;
 

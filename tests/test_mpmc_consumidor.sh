@@ -1,11 +1,11 @@
 #!/bin/sh
-# Testes de ponta a ponta do mpmc (paradigmas 1 e 2) com os exemplos do enunciado.
-# Rodar com: make test-consumidor   (ou: sh tests/test_mpmc_consumidor.sh ./mpmc)
+
+
 
 MPMC=${1:-./mpmc}
 falhas=0
 
-checa() {   # checa "nome" "saida" "padrao"
+checa() {
     if printf '%s\n' "$2" | grep -q -- "$3"; then
         echo "  ok   $1"
     else

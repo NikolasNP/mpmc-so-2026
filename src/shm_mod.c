@@ -8,12 +8,12 @@
 #include <sys/shm.h>
 #include <unistd.h>
 
-/* Conteudo de cada segmento de 2048 bytes: buffer circular. */
+
 typedef struct {
-    int        cabeca;       /* proxima posicao de leitura */
-    int        cauda;        /* proxima posicao de escrita */
-    long       consumidas;   /* total retirado deste buffer */
-    mensagem_t slot[];       /* o resto dos SHM_SIZE bytes */
+    int        cabeca;
+    int        cauda;
+    long       consumidas;
+    mensagem_t slot[];
 } buffer_t;
 
 #define CAPACIDADE ((int)((SHM_SIZE - offsetof(buffer_t, slot)) / sizeof(mensagem_t)))
@@ -21,7 +21,7 @@ typedef struct {
 _Static_assert(offsetof(buffer_t, slot) + sizeof(mensagem_t) <= SHM_SIZE,
                "Ao menos uma mensagem deve caber no segmento");
 
-/* Indices dos semaforos de cada conjunto. */
+
 enum { SEM_MUTEX, SEM_VAGAS, SEM_ITENS, SEM_TURNO, SEM_TOTAL };
 
 union semun {
@@ -37,9 +37,9 @@ typedef enum {
 } shm_estado_t;
 
 typedef struct {
-    int       shmid;         /* -1 = nao criado (o id 0 e valido!) */
-    int       semid;         /* -1 = nao criado */
-    buffer_t *buf;           /* NULL = nao anexado */
+    int       shmid;
+    int       semid;
+    buffer_t *buf;
 } estrutura_t;
 
 typedef struct {
@@ -49,10 +49,10 @@ typedef struct {
     shm_estado_t estado;
 } shm_contexto_t;
 
-/* Copiado por fork; apenas o pai altera o ciclo de vida dos recursos. */
+
 static shm_contexto_t contexto;
 
-/* ---------- auxiliares gerais ---------- */
+
 
 static int falhar(int codigo)
 {
@@ -70,14 +70,14 @@ static int flags_modo(shm_modo_t modo)
     return modo == SHM_NAO_BLOQUEANTE ? IPC_NOWAIT : 0;
 }
 
-/* Uma unica operacao de semaforo; nao repete EINTR. */
+
 static int sem_op(int semid, int numero, int delta, int flags)
 {
     struct sembuf op = { (unsigned short)numero, (short)delta, (short)flags };
     return semop(semid, &op, 1);
 }
 
-/* Para trechos curtos (exclusao mutua): repete se um sinal interromper. */
+
 static int sem_op_retomando(int semid, int numero, int delta, int flags)
 {
     while (sem_op(semid, numero, delta, flags) < 0) {
@@ -96,7 +96,7 @@ static int destravar(const estrutura_t *e)
     return sem_op_retomando(e->semid, SEM_MUTEX, +1, SEM_UNDO);
 }
 
-/* Devolve um recurso reservado quando a operacao nao pode continuar. */
+
 static int devolver(const estrutura_t *e, int numero)
 {
     int erro = errno;
@@ -105,7 +105,7 @@ static int devolver(const estrutura_t *e, int numero)
     return -1;
 }
 
-/* ---------- validacao: estado, indice, ponteiro e modo, nessa ordem ---------- */
+
 
 static estrutura_t *validar_indice(int produtor)
 {
@@ -122,7 +122,7 @@ static estrutura_t *validar(int produtor, const void *dado, shm_modo_t modo)
     return e;
 }
 
-/* ---------- criacao ---------- */
+
 
 static void zerar_estrutura(estrutura_t *e)
 {
@@ -162,14 +162,14 @@ static int criar_estrutura(estrutura_t *e)
     return iniciar_semaforos(e->semid);
 }
 
-/* ---------- remocao ---------- */
+
 
 static int ja_removido(int erro)
 {
     return erro == EINVAL || erro == EIDRM;
 }
 
-/* Remove o que existir; guarda o que falhar para nova tentativa. */
+
 static int liberar_estrutura(estrutura_t *e)
 {
     int erro = 0;
@@ -192,7 +192,7 @@ static int liberar_estrutura(estrutura_t *e)
     return erro == 0 ? 0 : falhar(erro);
 }
 
-/* Tenta todas as estruturas. Preserva as que falharam para uma nova tentativa. */
+
 static int limpar_recursos(void)
 {
     int primeiro_erro = 0;
@@ -208,7 +208,7 @@ static int limpar_recursos(void)
     return 0;
 }
 
-/* Falha durante shm_init: preserva o errno da criacao. */
+
 static int desfazer_init(void)
 {
     int erro = errno;
@@ -246,7 +246,7 @@ int shm_destroy(void)
     return limpar_recursos();
 }
 
-/* ---------- buffer circular (sempre com o mutex travado) ---------- */
+
 
 static void inserir(buffer_t *b, const mensagem_t *mensagem)
 {
@@ -262,7 +262,7 @@ static mensagem_t retirar(buffer_t *b)
     return lida;
 }
 
-/* ---------- transporte ---------- */
+
 
 int shm_send(int produtor, const mensagem_t *mensagem, shm_modo_t modo)
 {
@@ -293,7 +293,7 @@ int shm_receive(int produtor, mensagem_t *mensagem, shm_modo_t modo)
     return sem_op(e->semid, SEM_VAGAS, +1, 0);
 }
 
-/* ---------- consultas ---------- */
+
 
 int shm_get_total(void)
 {
@@ -312,7 +312,7 @@ long shm_total_consumido(int produtor)
     return total;
 }
 
-/* ---------- turno de consumidor (opcional) ---------- */
+
 
 int shm_consumidor_entrar(int produtor, shm_modo_t modo)
 {

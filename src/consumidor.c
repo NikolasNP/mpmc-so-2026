@@ -11,8 +11,8 @@
 #include "../include/msg_mod.h"
 #include "../include/shm_mod.h"
 
-/* Le uma mensagem da estrutura idx. Retorna 0, ou -1 com errno.
- * Estrutura vazia em modo nao bloqueante => errno = ENOMSG. */
+
+
 static int receber(int paradigma, int idx, mensagem_t *m, int bloqueante) {
     int r;
 
@@ -31,14 +31,14 @@ static int receber(int paradigma, int idx, mensagem_t *m, int bloqueante) {
         }
 
         if (r == 0) return 0;
-        if (errno == EINTR) continue;           /* sinal: tenta de novo */
-        if (errno == EAGAIN) errno = ENOMSG;    /* uniformiza "vazio" */
+        if (errno == EINTR) continue;
+        if (errno == EAGAIN) errno = ENOMSG;
         return -1;
     }
 }
 
-/* Consome ate n_msgs da estrutura idx (ja com a vez). Retorna quantas
- * consumiu; em erro de comunicacao retorna -1 e deixa o motivo em errno. */
+
+
 static int consumir(int paradigma, int idx, int n_msgs, int bloqueante, int *consumidas) {
     mensagem_t m;
 
@@ -49,7 +49,7 @@ static int consumir(int paradigma, int idx, int n_msgs, int bloqueante, int *con
         if (consumo_registrar(idx) < 0)
             fprintf(stderr, "[consumidor %d] aviso: falha ao contabilizar: %s\n",
                     (int)getpid(), strerror(errno));
-        /* produtor pode ja ter terminado (ack=2): erro ignorado de proposito */
+
         consumo_confirmar(m.pid);
     }
     return 0;
@@ -66,7 +66,7 @@ int consumidor_executar(int paradigma, int idx, int n_msgs, int ack) {
         return -1;
     }
 
-    /* um consumidor por vez em cada estrutura (atendidos em ordem de chegada) */
+
     if (consumo_entrar(idx, bloqueante) < 0) {
         if (errno == EAGAIN) {
             printf("[consumidor %d] erro: estrutura %d ocupada por outro consumidor; "
